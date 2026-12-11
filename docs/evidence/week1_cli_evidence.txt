@@ -1,0 +1,67 @@
+﻿======================================================================
+AWS LEARNER LAB - WEEK 1 FOUNDATION CLI EVIDENCE
+Student : Thai Ngoc Tam Nhu (24110117)
+Region  : us-east-1
+Time    : 2026-12-11 20:06:31 +07:00
+======================================================================
+
+--- 1. AWS STS CALLER IDENTITY (Account ID & Assumed Role) ---
+{
+    "UserId": "AROA5MHY3L6NTTKOJJT66:user5790457=24110117@student.hcmute.edu.vn",
+    "Account": "919644888987",
+    "Arn": "arn:aws:sts::919644888987:assumed-role/voclabs/user5790457=24110117@student.hcmute.edu.vn"
+}
+
+--- 2. DEFAULT VPC (us-east-1) ---
+----------------------------------------------------------------------
+|                            DescribeVpcs                            |
++----------------+------------+------------+-------------------------+
+|    CidrBlock   | IsDefault  |   State    |          VpcId          |
++----------------+------------+------------+-------------------------+
+|  172.31.0.0/16 |  True      |  available |  vpc-0f433b67d43a69fb2  |
++----------------+------------+------------+-------------------------+
+
+--- 3. SUBNETS IN DEFAULT VPC (us-east-1) ---
+---------------------------------------------------------------------------------------
+|                                   DescribeSubnets                                   |
++------------+-----------------+----------------------------+-------------------------+
+|     AZ     |    CidrBlock    |         SubnetId           |          VpcId          |
++------------+-----------------+----------------------------+-------------------------+
+|  us-east-1a|  172.31.80.0/20 |  subnet-07a0beda6b8497e82  |  vpc-0f433b67d43a69fb2  |
+|  us-east-1d|  172.31.0.0/20  |  subnet-0c612e76648d56217  |  vpc-0f433b67d43a69fb2  |
+|  us-east-1c|  172.31.32.0/20 |  subnet-0e7c0151ca203c7cd  |  vpc-0f433b67d43a69fb2  |
+|  us-east-1f|  172.31.64.0/20 |  subnet-080f83d61cc04a21f  |  vpc-0f433b67d43a69fb2  |
+|  us-east-1e|  172.31.48.0/20 |  subnet-09a2d96a171275588  |  vpc-0f433b67d43a69fb2  |
+|  us-east-1b|  172.31.16.0/20 |  subnet-0f4599779caca7661  |  vpc-0f433b67d43a69fb2  |
++------------+-----------------+----------------------------+-------------------------+
+
+--- 4. IAM LABROLE (Pre-provisioned in Learner Lab) ---
+{
+    "RoleName": "LabRole",
+    "Arn": "arn:aws:iam::919644888987:role/LabRole",
+    "CreateDate": "2026-12-11T11:51:01Z"
+}
+
+--- 5. S3 BUCKET TAGS (Project & Owner) ---
+{
+    "TagSet": [
+        {
+            "Key": "Project",
+            "Value": "Customer-Clustering-RFM"
+        },
+        {
+            "Key": "Owner",
+            "Value": "THAINGOCTAMNHU"
+        }
+    ]
+}
+
+--- 6. S3 BUCKET OBJECTS & PREFIXES ---
+2026-12-11 18:55:56    0 Bytes athena-results/
+2026-12-11 18:56:00    0 Bytes model-output/
+2026-12-11 18:55:53    0 Bytes raw/
+2026-12-11 18:56:02   43.5 MiB raw/online_retail_raw.csv
+2026-12-11 18:55:58    0 Bytes rfm-features/
+
+Total Objects: 5
+   Total Size: 43.5 MiB
