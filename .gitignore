@@ -44,3 +44,6 @@ ENV/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local test outputs of notebook 01 (real outputs live in S3 model-output/)
+data/processed/model_output_local/
