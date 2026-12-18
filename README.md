@@ -45,6 +45,16 @@ Phân cụm khách hàng từ dữ liệu giao dịch bán lẻ (UCI Online Reta
   - Báo cáo & Weekly Worklog Tuần 1: https://github.com/NhuThai006/aws-kmeans-rfm-customer/blob/main/docs/reports/week1_report_worklog.md
   - Minh chứng CLI nền tảng AWS: https://github.com/NhuThai006/aws-kmeans-rfm-customer/blob/main/docs/evidence/week1_cli_evidence.txt
   - Thư mục minh chứng (`docs/evidence/`): https://github.com/NhuThai006/aws-kmeans-rfm-customer/tree/main/docs/evidence
+- **Tuần 2:** Triển khai các tính năng cốt lõi (Core Features) — Glue/Athena RFM SQL + CTAS, SageMaker K-means + Silhouette + so sánh phương pháp phân cụm (GMM, Agglomerative & tuỳ chọn SageMaker Built-in K-Means Training Job) và Segmentation Dashboard.
+  - Truy vấn Athena SQL (`sql/`):
+    - Khởi tạo database & DDL dự phòng: `sql/00_create_raw_table.sql`
+    - Làm sạch dữ liệu & tính đặc trưng RFM: `sql/01_compute_rfm.sql`
+    - Xuất bảng RFM dạng Parquet sang S3 bằng CTAS: `sql/02_export_rfm_ctas.sql`
+  - Notebooks Amazon SageMaker (`notebooks/`):
+    - Huấn luyện K-means, đánh giá Silhouette & so sánh phương pháp: `notebooks/01_kmeans_rfm_sagemaker.ipynb`
+    - Segmentation Dashboard & đề xuất chiến dịch marketing: `notebooks/02_segmentation_dashboard.ipynb`
+  - Báo cáo & Weekly Worklog Tuần 2: `docs/reports/week2_report_worklog.md`
+  - Minh chứng Tuần 2 (Evidence Checklist & ảnh AWS Console): `docs/evidence/week2/README.md`
 
 ## Hướng dẫn khởi tạo S3 trên AWS Learner Lab
 1. Khởi động AWS Learner Lab, copy AWS CLI credentials vào `~/.aws/credentials` và cấu hình `region = us-east-1` trong `~/.aws/config`.
@@ -54,4 +64,4 @@ Phân cụm khách hàng từ dữ liệu giao dịch bán lẻ (UCI Online Reta
    ```
 
 ## Khai báo sử dụng AI (AI-Assisted Disclosure)
-Dự án có sử dụng công cụ AI để hỗ trợ tạo khung thư mục, viết script tự động hóa AWS CLI (`scripts/setup_s3.sh`), script kiểm tra dữ liệu và định dạng tài liệu Markdown. Toàn bộ tài nguyên AWS đều được sinh viên trực tiếp triển khai, kiểm chứng trên AWS Learner Lab và nắm rõ để giải trình khi vấn đáp.
+Dự án có sử dụng công cụ AI để hỗ trợ tạo khung thư mục, viết script tự động hóa AWS CLI (`scripts/setup_s3.sh`), tham khảo cú pháp Athena SQL (`sql/`), khung mã trực quan hóa trong Jupyter Notebook (`notebooks/`) và định dạng tài liệu Markdown. Toàn bộ tài nguyên AWS đều được sinh viên trực tiếp triển khai, kiểm chứng trên AWS Learner Lab và nắm rõ để giải trình khi vấn đáp.
