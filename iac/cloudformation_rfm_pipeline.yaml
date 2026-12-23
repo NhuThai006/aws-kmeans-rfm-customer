@@ -1,0 +1,340 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Phase 1 IaC for "Customer Clustering (RFM + K-means) and a Segmentation Dashboard"
+  (Cloud Computing HK1 2026-2027). Strictly adheres to AWS Academy Learner Lab
+  constraints: reuses existing LabRole (creates NO IAM roles/users), restricts
+  regions to us-east-1/us-west-2, and applies Project/Owner tags to all resources.
+
+Parameters:
+  DeploymentMode:
+    Type: String
+    Default: integrate-existing
+    AllowedValues:
+      - integrate-existing
+      - full-greenfield
+    Description: >
+      'integrate-existing' (mặc định cho Tuần 3): tích hợp trên môi trường Learner Lab đã có sẵn
+      S3 Bucket + Glue Database + Glue Crawler từ Tuần 1-2 (tránh lỗi AlreadyExistsException),
+      khởi tạo mới Athena WorkGroup (SSE-S3, CloudWatch Metrics, giới hạn 100MB/query) và bộ Named Queries.
+      'full-greenfield': khởi tạo mới toàn bộ S3 Data Lake + Glue + Athena từ đầu (tái sử dụng cho môi trường mới / Phase 2-3).
+
+  BucketName:
+    Type: String
+    Default: rfm-clustering-hk1-2026-24110117
+    Description: Tên S3 Data Lake bucket (phải duy nhất toàn cầu).
+    AllowedPattern: '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$'
+
+  GlueDatabaseName:
+    Type: String
+    Default: retail_rfm_db
+    Description: Tên AWS Glue Database lưu schema dữ liệu giao dịch và bảng RFM.
+
+  GlueCrawlerName:
+    Type: String
+    Default: retail-raw-crawler
+    Description: Tên AWS Glue Crawler quét dữ liệu gốc từ prefix raw/.
+
+  AthenaWorkGroupName:
+    Type: String
+    Default: rfm-analytics-wg
+    Description: Tên Amazon Athena WorkGroup (giới hạn dung lượng quét & mã hóa kết quả SSE-S3).
+
+  LabRoleArn:
+    Type: String
+    Default: arn:aws:iam::919644888987:role/LabRole
+    Description: ARN của IAM Role có sẵn trên AWS Learner Lab (KHÔNG tạo IAM Role mới).
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:role/.+$'
+
+  ProjectTag:
+    Type: String
+    Default: Customer-Clustering-RFM
+    Description: Giá trị tag Project bắt buộc.
+
+  OwnerTag:
+    Type: String
+    Default: THAINGOCTAMNHU
+    Description: Giá trị tag Owner bắt buộc.
+
+Rules:
+  EnforceLearnerLabRegion:
+    Assertions:
+      - Assert: !Or
+          - !Equals [!Ref 'AWS::Region', 'us-east-1']
+          - !Equals [!Ref 'AWS::Region', 'us-west-2']
+        AssertDescription: Chỉ được phép triển khai trên us-east-1 hoặc us-west-2 theo quy định AWS Learner Lab.
+
+Conditions:
+  IsFullGreenfield: !Equals [!Ref DeploymentMode, 'full-greenfield']
+
+Resources:
+  # ============================================================================
+  # 1. Amazon S3 Data Lake (Security Hardening + Cost Optimization)
+  #    Được tạo mới khi DeploymentMode = full-greenfield.
+  #    Khi DeploymentMode = integrate-existing, bucket hiện có được bảo mật qua scripts/secure_s3.sh.
+  # ============================================================================
+  DataLakeBucket:
+    Type: AWS::S3::Bucket
+    Condition: IsFullGreenfield
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAthenaResultsAfter7Days
+            Status: Enabled
+            Prefix: athena-results/
+            ExpirationInDays: 7
+          - Id: AbortIncompleteMultipartUploads7Days
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  DataLakeBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: IsFullGreenfield
+    Properties:
+      Bucket: !Ref DataLakeBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt DataLakeBucket.Arn
+              - !Sub '${DataLakeBucket.Arn}/*'
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+  # ============================================================================
+  # 2. AWS Glue Data Catalog & Crawler (dùng sẵn LabRole)
+  #    Được tạo mới khi DeploymentMode = full-greenfield.
+  # ============================================================================
+  RetailGlueDatabase:
+    Type: AWS::Glue::Database
+    Condition: IsFullGreenfield
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseInput:
+        Name: !Ref GlueDatabaseName
+        Description: Glue Database lưu schema bảng giao dịch thô và đặc trưng RFM (Phase 1).
+        LocationUri: !Sub 's3://${BucketName}/raw/'
+
+  RetailRawCrawler:
+    Type: AWS::Glue::Crawler
+    Condition: IsFullGreenfield
+    DependsOn: RetailGlueDatabase
+    Properties:
+      Name: !Ref GlueCrawlerName
+      Description: Crawler quét CSV giao dịch bán lẻ tại prefix raw/ trên S3 Data Lake.
+      Role: !Ref LabRoleArn
+      DatabaseName: !Ref GlueDatabaseName
+      TablePrefix: online_retail_
+      Targets:
+        S3Targets:
+          - Path: !Sub 's3://${BucketName}/raw/'
+      SchemaChangePolicy:
+        UpdateBehavior: UPDATE_IN_DATABASE
+        DeleteBehavior: LOG
+      Tags:
+        Project: !Ref ProjectTag
+        Owner: !Ref OwnerTag
+
+  # ============================================================================
+  # 3. Amazon Athena WorkGroup & Named Queries (tự động hóa SQL RFM)
+  #    Luôn được khởi tạo ở cả 2 chế độ integrate-existing và full-greenfield.
+  # ============================================================================
+  RfmAthenaWorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Ref AthenaWorkGroupName
+      Description: WorkGroup thực thi truy vấn làm sạch dữ liệu & tính RFM (mã hóa SSE-S3, giới hạn quét 100MB/query).
+      State: ENABLED
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        BytesScannedCutoffPerQuery: 104857600
+        ResultConfiguration:
+          OutputLocation: !Sub 's3://${BucketName}/athena-results/'
+          EncryptionConfiguration:
+            EncryptionOption: SSE_S3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  NamedQueryCleanView:
+    Type: AWS::Athena::NamedQuery
+    DependsOn:
+      - RfmAthenaWorkGroup
+    Properties:
+      Name: 01_create_v_retail_clean
+      Description: Tạo VIEW v_retail_clean làm sạch dữ liệu giao dịch Online Retail.
+      Database: !Ref GlueDatabaseName
+      WorkGroup: !Ref RfmAthenaWorkGroup
+      QueryString: !Sub |
+        CREATE OR REPLACE VIEW ${GlueDatabaseName}.v_retail_clean AS
+        WITH typed AS (
+            SELECT
+                TRIM(CAST(invoiceno AS VARCHAR)) AS invoice_no,
+                TRIM(CAST(stockcode AS VARCHAR)) AS stock_code,
+                TRIM(CAST(country AS VARCHAR)) AS country,
+                TRY_CAST(TRY_CAST(NULLIF(TRIM(CAST(customerid AS VARCHAR)), '') AS DOUBLE) AS BIGINT) AS customer_id,
+                TRY_CAST(TRY_CAST(TRIM(CAST(quantity AS VARCHAR)) AS DOUBLE) AS BIGINT) AS quantity,
+                TRY_CAST(TRIM(CAST(unitprice AS VARCHAR)) AS DOUBLE) AS unit_price,
+                COALESCE(
+                    TRY(date_parse(TRIM(CAST(invoicedate AS VARCHAR)), '%m/%d/%Y %H:%i')),
+                    TRY(date_parse(TRIM(CAST(invoicedate AS VARCHAR)), '%m/%d/%Y %H:%i:%s')),
+                    TRY(date_parse(TRIM(CAST(invoicedate AS VARCHAR)), '%Y-%m-%d %H:%i:%s')),
+                    TRY(date_parse(TRIM(CAST(invoicedate AS VARCHAR)), '%Y-%m-%d %H:%i')),
+                    TRY(date_parse(TRIM(CAST(invoicedate AS VARCHAR)), '%m/%d/%Y'))
+                ) AS invoice_ts
+            FROM ${GlueDatabaseName}.online_retail_raw
+        )
+        SELECT
+            invoice_no,
+            stock_code,
+            country,
+            customer_id,
+            quantity,
+            unit_price,
+            invoice_ts,
+            CAST(invoice_ts AS DATE) AS invoice_date,
+            CAST(quantity AS DOUBLE) * unit_price AS line_amount
+        FROM typed
+        WHERE customer_id IS NOT NULL
+          AND invoice_no IS NOT NULL
+          AND invoice_no <> ''
+          AND NOT (UPPER(invoice_no) LIKE 'C%')
+          AND quantity IS NOT NULL AND quantity > 0
+          AND unit_price IS NOT NULL AND unit_price > 0
+          AND invoice_ts IS NOT NULL;
+
+  NamedQueryRfmView:
+    Type: AWS::Athena::NamedQuery
+    DependsOn:
+      - RfmAthenaWorkGroup
+    Properties:
+      Name: 02_create_v_customer_rfm
+      Description: Tạo VIEW v_customer_rfm tính chỉ số Recency, Frequency, Monetary cho từng khách hàng.
+      Database: !Ref GlueDatabaseName
+      WorkGroup: !Ref RfmAthenaWorkGroup
+      QueryString: !Sub |
+        CREATE OR REPLACE VIEW ${GlueDatabaseName}.v_customer_rfm AS
+        WITH ref AS (
+            SELECT date_add('day', 1, MAX(invoice_date)) AS reference_date
+            FROM ${GlueDatabaseName}.v_retail_clean
+        ),
+        agg AS (
+            SELECT
+                customer_id,
+                MIN(invoice_date) AS first_purchase_date,
+                MAX(invoice_date) AS last_purchase_date,
+                COUNT(DISTINCT invoice_no) AS frequency,
+                SUM(line_amount) AS monetary,
+                SUM(quantity) AS total_quantity,
+                COUNT(DISTINCT stock_code) AS distinct_products,
+                MAX_BY(country, line_amount) AS country
+            FROM ${GlueDatabaseName}.v_retail_clean
+            GROUP BY customer_id
+        )
+        SELECT
+            a.customer_id,
+            date_diff('day', a.last_purchase_date, r.reference_date) AS recency,
+            a.frequency,
+            ROUND(a.monetary, 2) AS monetary,
+            a.total_quantity,
+            a.distinct_products,
+            a.country,
+            a.first_purchase_date,
+            a.last_purchase_date,
+            r.reference_date
+        FROM agg a
+        CROSS JOIN ref r;
+
+  NamedQueryExportCtas:
+    Type: AWS::Athena::NamedQuery
+    DependsOn:
+      - RfmAthenaWorkGroup
+    Properties:
+      Name: 03_export_rfm_ctas_parquet
+      Description: Xuất bảng customer_rfm_features dạng Parquet (nén SNAPPY) sang S3 Data Lake.
+      Database: !Ref GlueDatabaseName
+      WorkGroup: !Ref RfmAthenaWorkGroup
+      QueryString: !Sub |
+        CREATE TABLE ${GlueDatabaseName}.customer_rfm_features
+        WITH (
+            format = 'PARQUET',
+            write_compression = 'SNAPPY',
+            external_location = 's3://${BucketName}/rfm-features/customer_rfm/',
+            bucketed_by = ARRAY['customer_id'],
+            bucket_count = 1
+        ) AS
+        SELECT
+            customer_id,
+            CAST(recency AS INTEGER) AS recency,
+            CAST(frequency AS INTEGER) AS frequency,
+            CAST(monetary AS DOUBLE) AS monetary,
+            CAST(total_quantity AS BIGINT) AS total_quantity,
+            CAST(distinct_products AS INTEGER) AS distinct_products,
+            country,
+            CAST(first_purchase_date AS VARCHAR) AS first_purchase_date,
+            CAST(last_purchase_date AS VARCHAR) AS last_purchase_date,
+            CAST(reference_date AS VARCHAR) AS reference_date
+        FROM ${GlueDatabaseName}.v_customer_rfm
+        WHERE monetary > 0;
+
+Outputs:
+  SelectedDeploymentMode:
+    Description: Chế độ triển khai CloudFormation Stack.
+    Value: !Ref DeploymentMode
+
+  DataLakeBucketName:
+    Description: Tên S3 Data Lake Bucket được sử dụng.
+    Value: !If [IsFullGreenfield, !Ref DataLakeBucket, !Ref BucketName]
+
+  GlueDatabaseName:
+    Description: Tên AWS Glue Database được sử dụng.
+    Value: !If [IsFullGreenfield, !Ref RetailGlueDatabase, !Ref GlueDatabaseName]
+
+  GlueCrawlerName:
+    Description: Tên AWS Glue Crawler được sử dụng.
+    Value: !If [IsFullGreenfield, !Ref RetailRawCrawler, !Ref GlueCrawlerName]
+
+  AthenaWorkGroupName:
+    Description: Tên Amazon Athena WorkGroup vừa khởi tạo.
+    Value: !Ref RfmAthenaWorkGroup
+
+  CleanViewNamedQueryId:
+    Description: ID Named Query tạo v_retail_clean.
+    Value: !Ref NamedQueryCleanView
+
+  RfmViewNamedQueryId:
+    Description: ID Named Query tạo v_customer_rfm.
+    Value: !Ref NamedQueryRfmView
+
+  ExportCtasNamedQueryId:
+    Description: ID Named Query CTAS xuất Parquet.
+    Value: !Ref NamedQueryExportCtas
+
+  DeploymentRegion:
+    Description: AWS Region triển khai stack.
+    Value: !Ref 'AWS::Region'

@@ -56,7 +56,13 @@ echo "[OK] Đã gắn tag thành công."
 
 echo ""
 echo "============================================================"
-echo "4. Tạo 4 prefix thư mục trên S3..."
+echo "4. Áp dụng bảo mật S3 (Block Public Access, SSE-S3, TLS, Lifecycle)..."
+echo "============================================================"
+bash "${SCRIPT_DIR}/secure_s3.sh" "${BUCKET_NAME}" "${AWS_REGION}"
+
+echo ""
+echo "============================================================"
+echo "5. Tạo 4 prefix thư mục trên S3..."
 echo "============================================================"
 PREFIXES=("raw/" "athena-results/" "rfm-features/" "model-output/")
 for PREFIX in "${PREFIXES[@]}"; do
@@ -69,7 +75,7 @@ done
 
 echo ""
 echo "============================================================"
-echo "5. Upload dữ liệu gốc lên s3://${BUCKET_NAME}/raw/..."
+echo "6. Upload dữ liệu gốc lên s3://${BUCKET_NAME}/raw/..."
 echo "============================================================"
 if [ ! -f "${RAW_FILE}" ]; then
     echo "[ERROR] Không tìm thấy file dữ liệu tại: ${RAW_FILE}"
@@ -80,7 +86,7 @@ aws s3 cp "${RAW_FILE}" "s3://${BUCKET_NAME}/raw/online_retail_raw.csv" --region
 
 echo ""
 echo "============================================================"
-echo "6. Kiểm tra danh sách đối tượng trên S3 Bucket..."
+echo "7. Kiểm tra danh sách đối tượng trên S3 Bucket..."
 echo "============================================================"
 aws s3 ls "s3://${BUCKET_NAME}/" --recursive --human-readable --summarize
 echo "[HOÀN TẤT] Thiết lập S3 thành công!"

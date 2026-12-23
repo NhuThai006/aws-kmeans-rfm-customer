@@ -47,3 +47,6 @@ Thumbs.db
 
 # Local test outputs of notebook 01 (real outputs live in S3 model-output/)
 data/processed/model_output_local/
+
+# Evidence archive zips (unpacked screenshots are tracked in docs/evidence/week*/)
+docs/evidence/*.zip

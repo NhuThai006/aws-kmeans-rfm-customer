@@ -1,0 +1,2 @@
+# Ensure shell scripts always keep LF line endings on Windows, WSL, CloudShell & SageMaker
+*.sh text eol=lf
