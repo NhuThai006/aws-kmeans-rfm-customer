@@ -33,6 +33,7 @@ Phân cụm khách hàng từ dữ liệu giao dịch bán lẻ (UCI Online Reta
 │   ├── architecture/      # Sơ đồ kiến trúc AWS (Mermaid & PNG)
 │   ├── evidence/          # Minh chứng AWS Console / CLI (Account ID, Region, thời gian)
 │   └── reports/           # Báo cáo tiến độ & Weekly Worklog hàng tuần
+├── iac/                   # Template AWS CloudFormation đóng gói hạ tầng Phase 1 (Tuần 3)
 ├── notebooks/             # Notebook SageMaker (K-means, Silhouette & Dashboard)
 ├── scripts/               # Script AWS CLI / boto3 thiết lập & tự động hóa hạ tầng
 ├── sql/                   # Truy vấn Amazon Athena làm sạch & tính toán RFM
@@ -55,6 +56,13 @@ Phân cụm khách hàng từ dữ liệu giao dịch bán lẻ (UCI Online Reta
     - Segmentation Dashboard & đề xuất chiến dịch marketing: `notebooks/02_segmentation_dashboard.ipynb`
   - Báo cáo & Weekly Worklog Tuần 2: `docs/reports/week2_report_worklog.md`
   - Minh chứng Tuần 2 (Evidence Checklist & ảnh AWS Console): `docs/evidence/week2/README.md`
+- **Tuần 3:** Bảo mật S3, CloudFormation IaC, tích hợp pipeline end-to-end & giám sát CloudWatch (nhánh `week-3`):
+  - Bảo mật S3 (Block Public Access, SSE-S3, HTTPS Policy, Lifecycle 7 ngày): `scripts/secure_s3.sh` (tích hợp trong `scripts/setup_s3.sh`)
+  - Hạ tầng IaC AWS CloudFormation (`integrate-existing` & `full-greenfield`, dùng `LabRole`): `iac/cloudformation_rfm_pipeline.yaml`
+  - Tự động hóa end-to-end (Glue → Athena idempotent CTAS → K-means → S3): `scripts/run_e2e_pipeline.py`
+  - Giám sát CloudWatch (Log Group, Custom Metrics, Dashboard, Alarms): `scripts/setup_cloudwatch.py`
+  - Báo cáo & Weekly Worklog Tuần 3: `docs/reports/week3_report_worklog.md`
+  - Checklist minh chứng Tuần 3: `docs/evidence/week3/README.md`
 
 ## Hướng dẫn khởi tạo S3 trên AWS Learner Lab
 1. Khởi động AWS Learner Lab, copy AWS CLI credentials vào `~/.aws/credentials` và cấu hình `region = us-east-1` trong `~/.aws/config`.

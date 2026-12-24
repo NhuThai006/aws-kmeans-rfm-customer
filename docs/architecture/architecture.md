@@ -39,10 +39,12 @@ flowchart LR
                 end
             end
 
-            subgraph SEC["Security & Monitoring"]
+            subgraph SEC["Security, IaC & Monitoring (Week 3)"]
                 direction LR
                 IAM["AWS IAM<br/>(LabRole / LabInstanceProfile)"]
-                CW["Amazon CloudWatch<br/>(Logs & Metrics - Week 3)"]
+                S3SEC["S3 Security<br/>(Block Public, SSE-S3, TLS, Lifecycle)"]
+                IAC["AWS CloudFormation<br/>(IaC Template + Athena WG)"]
+                CW["Amazon CloudWatch<br/>(Logs, Metrics, Dashboard, Alarms)"]
             end
         end
     end
@@ -58,10 +60,15 @@ flowchart LR
     SAGEMAKER -->|"7. Save Output"| MODEL_OUT
     MODEL_OUT -->|"8. Visualize"| DASHBOARD
 
-    %% Dashed security & monitoring arrows
+    %% Dashed security, IaC & monitoring arrows
     IAM -.->|"Execution Role"| GLUE
     IAM -.->|"Execution Role"| SAGEMAKER
+    S3SEC -.->|"Enforce Policy"| S3
+    IAC -.->|"Provision Stack"| S3
+    IAC -.->|"Provision Stack"| ATHENA
     SAGEMAKER -.->|"Logs"| CW
+    ATHENA -.->|"Metrics"| CW
+    S3 -.->|"Storage Metrics"| CW
 ```
 
 ## Mô tả luồng xử lý dữ liệu
@@ -72,10 +79,12 @@ flowchart LR
 | **2. Crawl** | `S3 /raw/` → `AWS Glue` | AWS Glue Crawler quét cấu trúc file CSV và tạo metadata bảng trong Glue Data Catalog. |
 | **3. Metadata** | `AWS Glue` → `Amazon Athena` | Cung cấp schema bảng cho Amazon Athena để truy vấn trực tiếp trên S3. |
 | **4. Query** | `S3 /raw/` → `Amazon Athena` | Amazon Athena chạy truy vấn SQL làm sạch dữ liệu và tính toán chỉ số Recency, Frequency, Monetary (RFM). |
-| **Query Logs** | `Amazon Athena` → `S3 /athena-results/` | Lưu trữ kết quả tạm thời và lịch sử thực thi truy vấn Athena. |
-| **5. Export RFM** | `Amazon Athena` → `S3 /rfm-features/` | Xuất bảng đặc trưng RFM đã tổng hợp theo `CustomerID` ra thư mục `/rfm-features/`. |
-| **6. Load RFM** | `S3 /rfm-features/` → `Amazon SageMaker` | Đọc dữ liệu RFM vào SageMaker Notebook để chuẩn hóa, chọn số cụm tối ưu (Elbow / Silhouette) và huấn luyện K-means. |
-| **7. Save Output** | `Amazon SageMaker` → `S3 /model-output/` | Lưu kết quả phân cụm khách hàng, tâm cụm và chỉ số đánh giá mô hình lên `/model-output/`. |
+| **Query Logs** | `Amazon Athena` → `S3 /athena-results/` | Lưu trữ kết quả tạm thời và lịch sử thực thi truy vấn Athena (tự động xóa sau 7 ngày qua Lifecycle Rule). |
+| **5. Export RFM** | `Amazon Athena` → `S3 /rfm-features/` | Xuất bảng đặc trưng RFM đã tổng hợp theo `CustomerID` ra thư mục `/rfm-features/` dạng Parquet nén SNAPPY. |
+| **6. Load RFM** | `S3 /rfm-features/` → `Amazon SageMaker` | Đọc dữ liệu RFM vào SageMaker Notebook (hoặc script E2E `scripts/run_e2e_pipeline.py`) để chuẩn hóa, chọn `K=3` và huấn luyện K-means. |
+| **7. Save Output** | `Amazon SageMaker` → `S3 /model-output/` | Lưu kết quả phân cụm khách hàng, tâm cụm và chỉ số đánh giá mô hình lên `/model-output/` (mã hóa SSE-S3). |
 | **8. Visualize** | `S3 /model-output/` → `Segmentation Dashboard` | Trực quan hóa các phân khúc khách hàng qua Dashboard (Notebook / Apache Superset). |
 | **Execution Role** *(nét đứt)* | `AWS IAM` → `AWS Glue`, `Amazon SageMaker` | Sử dụng sẵn `LabRole` / `LabInstanceProfile` của AWS Learner Lab để cấp quyền truy cập S3 (không tạo IAM User/Role mới). |
-| **Logs** *(nét đứt)* | `Amazon SageMaker` → `Amazon CloudWatch` | Ghi nhận log huấn luyện và metrics giám sát hệ thống (triển khai ở Tuần 3). |
+| **S3 Security** *(nét đứt)* | `S3 Security` → `Amazon S3` | Bật Block Public Access (4 cờ), SSE-S3 (`AES256`), Bucket Policy chặn HTTP (`aws:SecureTransport=false`) và Lifecycle 7 ngày qua `scripts/secure_s3.sh`. |
+| **IaC** *(nét đứt)* | `CloudFormation` → `S3`, `Glue`, `Athena` | Đóng gói hạ tầng Phase 1 bằng `iac/cloudformation_rfm_pipeline.yaml` (hỗ trợ `integrate-existing` & `full-greenfield`, tái sử dụng `LabRole`). |
+| **Monitoring** *(nét đứt)* | `S3`, `Athena`, `Pipeline` → `Amazon CloudWatch` | Thu thập Log Group `/aws/rfm-pipeline/e2e-execution`, Custom Metrics (`RFMClustering/Pipeline`), Dashboard `RFM-Clustering-Monitoring` và 2 Alarms qua `scripts/setup_cloudwatch.py`. |
