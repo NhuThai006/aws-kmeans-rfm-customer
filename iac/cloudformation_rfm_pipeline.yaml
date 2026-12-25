@@ -168,7 +168,7 @@ Resources:
       Description: WorkGroup thực thi truy vấn làm sạch dữ liệu & tính RFM (mã hóa SSE-S3, giới hạn quét 100MB/query).
       State: ENABLED
       WorkGroupConfiguration:
-        EnforceWorkGroupConfiguration: true
+        EnforceWorkGroupConfiguration: false
         PublishCloudWatchMetricsEnabled: true
         BytesScannedCutoffPerQuery: 104857600
         ResultConfiguration:

@@ -1,0 +1,110 @@
+============================================================
+0. Kiểm tra xác thực AWS Learner Lab (STS)...
+   Bucket: s3://rfm-clustering-hk1-2026-24110117 | Region: us-east-1
+============================================================
+{
+    "UserId": "AROA5MHY3L6NTTKOJJT66:user5790457=24110117@student.hcmute.edu.vn",
+    "Account": "919644888987",
+    "Arn": "arn:aws:sts::919644888987:assumed-role/voclabs/user5790457=24110117@student.hcmute.edu.vn"
+}
+
+============================================================
+1. Bật S3 Block Public Access (cả 4 cờ = true)...
+============================================================
+[OK] Đã bật Block Public Access.
+
+============================================================
+2. Bật mã hóa mặc định SSE-S3 (AES256)...
+============================================================
+[OK] Đã bật mã hóa mặc định SSE-S3 (AES256).
+
+============================================================
+3. Áp dụng Bucket Policy bắt buộc HTTPS (TLS only)...
+============================================================
+[OK] Đã áp dụng Bucket Policy chặn kết nối HTTP không mã hóa.
+
+============================================================
+4. Cấu hình Lifecycle Rule (xóa tạm athena-results/ sau 7 ngày)...
+============================================================
+{
+    "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K"
+}
+[OK] Đã cấu hình S3 Lifecycle Rule.
+
+============================================================
+5. XÁC MINH CẤU HÌNH BẢO MẬT (Bằng chứng CLI)
+============================================================
+--- [5.1] Public Access Block ---
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+
+--- [5.2] Default Bucket Encryption ---
+{
+    "ServerSideEncryptionConfiguration": {
+        "Rules": [
+            {
+                "ApplyServerSideEncryptionByDefault": {
+                    "SSEAlgorithm": "AES256"
+                },
+                "BucketKeyEnabled": false,
+                "BlockedEncryptionTypes": {
+                    "EncryptionType": [
+                        "SSE-C"
+                    ]
+                }
+            }
+        ]
+    }
+}
+
+--- [5.3] Bucket Policy (HTTPS Only) ---
+{"Version":"2012-10-17","Statement":[{"Sid":"DenyInsecureTransport","Effect":"Deny","Principal":"*","Action":"s3:*","Resource":["arn:aws:s3:::rfm-clustering-hk1-2026-24110117","arn:aws:s3:::rfm-clustering-hk1-2026-24110117/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}
+
+--- [5.4] Bucket Lifecycle Configuration ---
+{
+    "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+    "Rules": [
+        {
+            "Expiration": {
+                "Days": 7
+            },
+            "ID": "ExpireAthenaResultsAfter7Days",
+            "Filter": {
+                "Prefix": "athena-results/"
+            },
+            "Status": "Enabled"
+        },
+        {
+            "ID": "AbortIncompleteMultipartUploads7Days",
+            "Filter": {
+                "Prefix": ""
+            },
+            "Status": "Enabled",
+            "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+            }
+        }
+    ]
+}
+
+--- [5.5] Bucket Tags ---
+{
+    "TagSet": [
+        {
+            "Key": "Project",
+            "Value": "Customer-Clustering-RFM"
+        },
+        {
+            "Key": "Owner",
+            "Value": "THAINGOCTAMNHU"
+        }
+    ]
+}
+
+[HOÀN TẤT] Đã chuẩn hóa bảo mật S3 cho bucket 'rfm-clustering-hk1-2026-24110117'!

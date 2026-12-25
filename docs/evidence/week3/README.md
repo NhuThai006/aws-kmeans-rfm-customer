@@ -7,18 +7,19 @@
 
 ## Checklist minh chứng Tuần 3
 
-- [ ] `week3_cli_evidence.txt` — Log terminal chạy `bash scripts/secure_s3.sh` (hiển thị đủ kết quả `get-public-access-block`, `get-bucket-encryption`, `get-bucket-policy`, `get-bucket-lifecycle-configuration`, `get-bucket-tagging`).
-- [ ] `01a_s3_permissions_bpa_policy.png` — S3 Console tab **Permissions** của bucket `rfm-clustering-hk1-2026-24110117` (*Block all public access: On* + *Bucket policy* chặn HTTP).
-- [ ] `01b_s3_properties_encryption_lifecycle.png` — S3 Console tab **Properties** (*Default encryption: SSE-S3 AES256*, *Tags*) và tab **Management** (*Lifecycle rule 7 days*).
-- [ ] `02a_cloudformation_stack_complete.png` — CloudFormation Stack trạng thái **`CREATE_COMPLETE`** (Account ID, Region, thời gian UTC).
-- [ ] `02b_cloudformation_resources_tags.png` — CloudFormation tab **Resources** (thấy `RfmAthenaWorkGroup` và 3 `NamedQueries`) & **Tags**.
-- [ ] `03a_e2e_pipeline_terminal.png` — Terminal chạy `python scripts/run_e2e_pipeline.py` thành công 1 mạch (Glue → Athena CTAS → K-means `4,336` KH, `K=3`, Silhouette `~0.338` → Upload S3).
-- [ ] `03b_athena_recent_queries_e2e.png` — Athena **Recent queries** hiển thị các truy vấn vừa chạy `Completed` bởi WorkGroup `rfm-analytics-wg`.
-- [ ] `04a_cloudwatch_log_group_event.png` — CloudWatch Log Group `/aws/rfm-pipeline/e2e-execution` và nội dung structured JSON log event bên trong.
-- [ ] `04b_cloudwatch_custom_metrics.png` — CloudWatch Metrics namespace `RFMClustering/Pipeline` hiển thị đủ 6 metrics.
-- [ ] `04c_cloudwatch_dashboard.png` — CloudWatch Dashboard `RFM-Clustering-Monitoring` hiển thị đầy đủ 4 widgets (timezone góc phải: **`UTC`**).
-- [ ] `04d_cloudwatch_alarms_ok.png` — CloudWatch Alarms `RFM-Pipeline-Health-Alarm` & `RFM-Silhouette-Drift-Alarm` ở trạng thái **`OK`**.
-- [ ] `05_sagemaker_stopped_cost_control.png` — Xác nhận SageMaker Notebook Instance `rfm-kmeans-notebook` đang ở trạng thái **`Stopped`**.
+- [x] `week3_cli_evidence.txt` — Log terminal chạy `bash scripts/secure_s3.sh` (hiển thị đủ kết quả `get-public-access-block`, `get-bucket-encryption`, `get-bucket-policy`, `get-bucket-lifecycle-configuration`, `get-bucket-tagging`).
+- [x] `01a_s3_permissions_bpa_policy.png` — S3 Console tab **Permissions** của bucket `rfm-clustering-hk1-2026-24110117` (*Block all public access: On* + *Bucket policy* chặn HTTP `aws:SecureTransport: false`).
+- [x] `01b_s3_encryption_tags.png` — S3 Console tab **Properties** (hiển thị *Tags* `Project=Customer-Clustering-RFM`, `Owner=THAINGOCTAMNHU`; mã hóa mặc định SSE-S3 `AES256` xác minh trong `week3_cli_evidence.txt` mục `[5.2]`).
+- [x] `01c_s3_lifecycle.png` — S3 Console tab **Management** (*Lifecycle rules*: `ExpireAthenaResultsAfter7Days` & `AbortIncompleteMultipartUploads7Days` — *Enabled*).
+- [x] `02a_cloudformation_stack_complete.png` — CloudFormation Stack `rfm-clustering-week3` trạng thái **`UPDATE_COMPLETE`** (Account ID `9196-4488-8987`, Region `us-east-1`, thời gian `2026-12-25`).
+- [x] `02b_cloudformation_resources_tags.png` — CloudFormation tab **Resources** (thấy `RfmAthenaWorkGroup` và 3 `NamedQueries`: `NamedQueryCleanView`, `NamedQueryExportCtas`, `NamedQueryRfmView`).
+- [x] `03a_e2e_pipeline_terminal.png` — Terminal/log chạy `python scripts/run_e2e_pipeline.py` thành công 1 mạch (Glue Crawler `SUCCEEDED` → Athena CTAS `86.94 MB` & verify `30.98 KB` → K-means `4,336` KH, `K=3`, Silhouette `0.338`, DB `1.043` → Upload S3).
+- [x] `03b_athena_recent_queries_e2e.png` — Athena **Recent queries** hiển thị các truy vấn vừa chạy `Completed` bởi WorkGroup `rfm-analytics-wg` (truy vấn Parquet `30.98 KB`).
+- [x] `04a_cloudwatch_log_group_event.png` — CloudWatch Log Group `/aws/rfm-pipeline/e2e-execution` stream `run-20261225-130449` (timezone `UTC`).
+- [x] `04b_cloudwatch_custom_metrics.png` — CloudWatch Metrics namespace `RFMClustering/Pipeline` hiển thị đủ **6/6 metrics** (`UTC`).
+- [x] `04c_cloudwatch_dashboard.png` — CloudWatch Dashboard `RFM-Clustering-Monitoring` hiển thị đầy đủ 4 widgets (khung `1h`, timezone **`UTC`**).
+- [x] `04d_cloudwatch_alarms_ok.png` — CloudWatch Alarms `RFM-Pipeline-Health-Alarm` & `RFM-Silhouette-Drift-Alarm` ở trạng thái **`OK`** (2/2 xanh, `UTC`).
+- [x] `05_sagemaker_stopped_cost_control.png` — Xác nhận SageMaker Notebook Instance `rfm-kmeans-notebook` đang ở trạng thái **`Stopped`**.
 
 ## Lệnh chạy gợi ý trên AWS Learner Lab
 
